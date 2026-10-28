@@ -54,6 +54,7 @@ Server-side purchase verification (webhooks, entitlements) remains your responsi
 | --- | --- | --- |
 | **npm SDK** | [packages/stash-pay/README.md](./packages/stash-pay/README.md) | React API, vanilla ESM (`@stashgg/stash-pay/vanilla`), UMD bundle, props and events reference, theming |
 | **v1 → v2** | [packages/stash-pay/MIGRATION.md](./packages/stash-pay/MIGRATION.md) | Upgrade notes for the major SDK revision |
+| **CDN publishing** | [docs/cdn-publishing.md](./docs/cdn-publishing.md) | Release automation, existing npm version backfills, and cache behavior |
 | **Playground** | [sample/README.md](./sample/README.md) · [sample/](./sample/) | Next.js 16 app (React 19): control panel for layout/theme/backdrop/iframe, live callback log, code snippet export, optional checkout generation via API |
 
 The published playground is at [https://pay-playground.stashpreview.com/](https://pay-playground.stashpreview.com/). A no-React page at `/umd-test.html` loads the copied UMD build from `public/` (see [sample/README.md](./sample/README.md)).
@@ -77,7 +78,7 @@ npm install @stashgg/stash-pay
 Pin a major version in production; example:
 
 ```html
-<script src="https://unpkg.com/@stashgg/stash-pay@2/dist/umd/stash-pay.umd.global.js"></script>
+<script src="https://static.stash.gg/stash-pay/v2/stash-pay.umd.global.js"></script>
 ```
 
 See [packages/stash-pay/README.md](./packages/stash-pay/README.md) for `window.StashPay.open({ ... })` usage. Styles are injected automatically for the UMD bundle.

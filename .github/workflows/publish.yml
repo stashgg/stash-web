@@ -9,6 +9,8 @@ on:
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.package_version.outputs.version }}
     permissions:
       id-token: write  # Required for OIDC
       contents: write  # read is sufficient for npm publish, but write is needed for GitHub releases
@@ -52,11 +54,21 @@ jobs:
 
       - name: Create GitHub Release (tag trigger)
         if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v3
         with:
           name: Release ${{ github.ref_name }}
           body: |
             Published @stashgg/stash-pay version ${{ steps.package_version.outputs.version }} to npm.
           draft: false
           prerelease: false
+
+  publish-cdn:
+    needs: build-and-publish
+    if: ${{ !contains(needs.build-and-publish.outputs.version, '-') }}
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish-cdn.yml
+    with:
+      version: ${{ needs.build-and-publish.outputs.version }}
 
