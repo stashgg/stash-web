@@ -38,6 +38,9 @@ aliases. Aliases use `Cache-Control: public,max-age=60,s-maxage=300`: browsers c
 cache for one minute and the CDN for five minutes. Alias promotion is serialized
 and runs only when the requested version is the newest stable npm release in its
 major version, so backfilling an older version cannot downgrade the alias.
+If npm's cached version list does not include the release being published, the
+publisher fails instead of reporting success with an unchanged alias. Retry after
+the registry cache refreshes.
 
 ## Backfill an existing npm release or retry CDN publishing
 

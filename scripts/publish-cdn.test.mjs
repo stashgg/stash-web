@@ -4,6 +4,17 @@ import { createStorage, latestStable, loadPackage, publish } from './publish-cdn
 
 const file = { name: 'stash-pay.umd.global.js', contentType: 'text/javascript', bytes: Buffer.from('sdk') };
 
+test('a stale npm version list fails publication instead of silently leaving the alias behind', async () => {
+  const uploads = [];
+  await assert.rejects(
+    publish('2.2.5', [file], { upload: async (...args) => uploads.push(args) }, async () => ['2.2.4']),
+    /npm version list does not include 2\.2\.5/,
+  );
+  assert.deepEqual(uploads.map(([name, , immutable]) => [name, immutable]), [
+    ['stash-pay/2.2.5/stash-pay.umd.global.js', true],
+  ]);
+});
+
 test('backfilling an older release cannot downgrade the major alias', async () => {
   const uploads = [];
   await publish('2.2.3', [file], { upload: async (...args) => uploads.push(args) }, async () => ['2.2.3', '2.2.4', '3.0.0']);

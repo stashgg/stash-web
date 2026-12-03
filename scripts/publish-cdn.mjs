@@ -103,7 +103,12 @@ export async function publish(version, files, storage, getVersions, verify = asy
   // A manual backfill of an old release must never downgrade the major alias.
   // Re-read npm after the immutable files are uploaded, just before promotion.
   const major = version.split('.')[0];
-  const latest = latestStable(await getVersions(), major);
+  const versions = await getVersions();
+  if (!versions.includes(version)) {
+    throw new Error(`npm version list does not include ${version}; retry after the registry cache refreshes.`);
+  }
+  const latest = latestStable(versions, major);
+  // Since the list contains this release, any different latest is newer.
   if (latest !== version) {
     console.log(`Published ${version}; v${major} stays unchanged because npm has ${latest}.`);
     return;
