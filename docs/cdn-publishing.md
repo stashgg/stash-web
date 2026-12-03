@@ -16,6 +16,8 @@ separate stylesheet or React installation.
 version to npm. Prereleases remain npm-only. GitHub OIDC uses the existing
 `github-pool` provider and `gha-deployer@stash-prod-474217.iam.gserviceaccount.com`
 identity already used by pie-mono. No new credentials or IAM grants are needed.
+GitHub release creation is a separate job, so a failure announcing a release does
+not prevent the successful npm publication from being mirrored to the CDN.
 Both npm and CDN publication require `main` or a `v*` tag. Manual release runs
 from other branches are skipped before publishing to npm. CDN publications share
 one queue with `queue: max`, retaining up to 100 pending publications rather than
