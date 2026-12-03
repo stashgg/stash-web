@@ -3,7 +3,7 @@ name: Build and Publish
 on:
   push:
     tags:
-      - 'v*.*.*'
+      - "v*.*.*"
   workflow_dispatch:
 
 jobs:
@@ -12,9 +12,9 @@ jobs:
     outputs:
       version: ${{ steps.package_version.outputs.version }}
     permissions:
-      id-token: write  # Required for OIDC
-      contents: write  # read is sufficient for npm publish, but write is needed for GitHub releases
-    
+      id-token: write # Required for OIDC
+      contents: write # read is sufficient for npm publish, but write is needed for GitHub releases
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -22,8 +22,8 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          registry-url: 'https://registry.npmjs.org'
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
 
       # Ensure npm 11.5.1 or later is installed (needed for OIDC provenance).
       # Pin to npm 11.x: npm@latest is now 12.x, which requires Node >=22 and
@@ -71,4 +71,3 @@ jobs:
     uses: ./.github/workflows/publish-cdn.yml
     with:
       version: ${{ needs.build-and-publish.outputs.version }}
-

@@ -19,14 +19,14 @@ identity already used by pie-mono. No new credentials or IAM grants are needed.
 
 The publisher writes these paths (shown for version 2.2.4):
 
-| URL path under `https://static.stash.gg/stash-pay/` | Behavior |
-| --- | --- |
-| `2.2.4/stash-pay.umd.global.js` | Pinned browser bundle |
-| `2.2.4/stash-pay.umd.global.js.map` | Source map |
-| `2.2.4/stash-pay.css` | Optional standalone stylesheet |
-| `v2/stash-pay.umd.global.js` | Latest stable major-version alias |
-| `v2/stash-pay.umd.global.js.map` | Alias source map |
-| `v2/stash-pay.css` | Alias stylesheet |
+| URL path under `https://static.stash.gg/stash-pay/` | Behavior                          |
+| --------------------------------------------------- | --------------------------------- |
+| `2.2.4/stash-pay.umd.global.js`                     | Pinned browser bundle             |
+| `2.2.4/stash-pay.umd.global.js.map`                 | Source map                        |
+| `2.2.4/stash-pay.css`                               | Optional standalone stylesheet    |
+| `v2/stash-pay.umd.global.js`                        | Latest stable major-version alias |
+| `v2/stash-pay.umd.global.js.map`                    | Alias source map                  |
+| `v2/stash-pay.css`                                  | Alias stylesheet                  |
 
 Pinned objects are create-only, with `Cache-Control: public,max-age=31536000,immutable`.
 A rerun accepts existing identical bytes and fails on a conflict. The existing
