@@ -19,7 +19,7 @@ test('a release waits for the npm version list to catch up, then promotes the al
   const uploads = [];
   const lists = [['2.2.4'], ['2.2.4'], ['2.2.4', '2.2.5']];
   let reads = 0;
-  await publish('2.2.5', [file], { upload: async (...args) => uploads.push(args) }, async () => lists[reads++],
+  await publish('2.2.5', [file], { read: async () => null, upload: async (...args) => uploads.push(args) }, async () => lists[reads++],
     undefined, { attempts: 5, delayMs: 1 });
   assert.equal(reads, 3);
   assert.deepEqual(uploads.map(([name]) => name), ['stash-pay/2.2.5/stash-pay.umd.global.js', 'stash-pay/v2/stash-pay.umd.global.js']);
@@ -35,12 +35,54 @@ test('backfilling an older release cannot downgrade the major alias', async () =
 test('a release must finish uploading before the major alias is promoted', async () => {
   const files = [file, { ...file, name: 'stash-pay.css' }];
   const uploads = [];
-  await publish('2.2.4', files, { upload: async (...args) => uploads.push(args) }, async () => ['2.2.4', '2.3.0-beta.1']);
+  await publish('2.2.4', files, { read: async () => null, upload: async (...args) => uploads.push(args) }, async () => ['2.2.4', '2.3.0-beta.1']);
   assert.deepEqual(uploads.map(([name, , immutable]) => [name, immutable]), [
     ['stash-pay/2.2.4/stash-pay.umd.global.js', true], ['stash-pay/2.2.4/stash-pay.css', true],
     ['stash-pay/v2/stash-pay.umd.global.js', false], ['stash-pay/v2/stash-pay.css', false],
   ]);
   assert.equal(latestStable(['2.9.0', '2.10.0', '3.0.0', '2.11.0-beta.1'], '2'), '2.10.0');
+  assert.equal(uploads[2][3], '0');
+});
+
+test('a stale npm list cannot downgrade a newer stored alias', async () => {
+  const uploads = [];
+  const storage = {
+    read: async () => ({ bytes: Buffer.from('var StashPay = { version: "2.3.0", open() {} };'), generation: '42' }),
+    upload: async (...args) => uploads.push(args),
+  };
+  await publish('2.2.4', [file], storage, async () => ['2.2.4']);
+  assert.deepEqual(uploads.map(([name]) => name), ['stash-pay/2.2.4/stash-pay.umd.global.js']);
+});
+
+test('promotion reads the uncached GCS alias and requires its observed generation', async () => {
+  const aliasBytes = Buffer.from('var StashPay = { version: "2.2.3", open() {} };');
+  const requests = [];
+  const storage = createStorage('test-token', async (url, options) => {
+    requests.push({ url, options });
+    if (options.method === 'POST') return new Response('{}');
+    assert.equal(options.headers['Cache-Control'], 'no-cache');
+    return new Response(aliasBytes, { headers: { 'x-goog-generation': '42' } });
+  });
+  await publish('2.2.4', [file], storage, async () => ['2.2.3', '2.2.4']);
+  assert.match(requests[1].url, /^https:\/\/storage.googleapis.com\/storage\/v1\//);
+  assert.equal(new URL(requests[2].url).searchParams.get('ifGenerationMatch'), '42');
+});
+
+test('a concurrent alias replacement fails promotion before companion files are changed', async () => {
+  const uploads = [];
+  const storage = {
+    read: async () => ({ bytes: Buffer.from('var StashPay = { version: "2.2.3", open() {} };'), generation: '42' }),
+    upload: async (name, ...args) => {
+      uploads.push(name);
+      if (name.includes('/v2/')) throw new Error('HTTP 412: generation changed');
+    },
+  };
+  await assert.rejects(publish('2.2.4', [file, { ...file, name: 'stash-pay.css' }], storage,
+    async () => ['2.2.4']), /generation changed/);
+  assert.deepEqual(uploads, [
+    'stash-pay/2.2.4/stash-pay.umd.global.js', 'stash-pay/2.2.4/stash-pay.css',
+    'stash-pay/v2/stash-pay.umd.global.js',
+  ]);
 });
 
 test('an incomplete immutable upload never promotes the alias', async () => {

@@ -8,6 +8,8 @@ on:
 
 jobs:
   build-and-publish:
+    # Match the CDN publication gate before making a release visible on npm.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.package_version.outputs.version }}

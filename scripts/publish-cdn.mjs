@@ -32,6 +32,15 @@ export function latestStable(versions, major) {
     })[0];
 }
 
+function bundleVersion(bytes) {
+  const context = {};
+  runInNewContext(bytes.toString(), context, { timeout: 5000 });
+  if (!STABLE_VERSION.test(context.StashPay?.version ?? '') || typeof context.StashPay?.open !== 'function') {
+    throw new Error('The browser bundle does not expose a stable StashPay version and API.');
+  }
+  return context.StashPay.version;
+}
+
 export async function loadPackage(version) {
   if (!STABLE_VERSION.test(version)) throw new Error('Specify an exact stable npm version, such as 2.2.4.');
   const metadata = await (await checked(await request(`${REGISTRY}/${version}`))).json();
@@ -56,9 +65,7 @@ export async function loadPackage(version) {
       ['dist/umd/stash-pay.umd.global.js.map', 'application/json'],
       ['dist/stash-pay.css', 'text/css; charset=utf-8'],
     ].map(([path, contentType]) => ({ name: path.split('/').at(-1), contentType, bytes: extract(path) }));
-    const context = {};
-    runInNewContext(files[0].bytes.toString(), context, { timeout: 5000 });
-    if (context.StashPay?.version !== version || typeof context.StashPay?.open !== 'function') {
+    if (bundleVersion(files[0].bytes) !== version) {
       throw new Error('The browser bundle does not expose the expected StashPay version and API.');
     }
     return files;
@@ -71,7 +78,18 @@ export function createStorage(token, fetchObject = request) {
   const headers = { Authorization: `Bearer ${token}` };
   const objectUrl = (name) => `https://storage.googleapis.com/storage/v1/b/${BUCKET}/o/${encodeURIComponent(name)}`;
   return {
-    async upload(name, file, immutable) {
+    async read(name) {
+      // Read GCS directly, bypassing the public CDN's cached alias.
+      const response = await fetchObject(`${objectUrl(name)}?alt=media`, {
+        headers: { ...headers, 'Cache-Control': 'no-cache' },
+      });
+      if (response.status === 404) return null;
+      await checked(response);
+      const generation = response.headers.get('x-goog-generation');
+      if (!generation) throw new Error(`Missing GCS object generation: ${name}`);
+      return { bytes: Buffer.from(await response.arrayBuffer()), generation };
+    },
+    async upload(name, file, immutable, generation) {
       const boundary = randomUUID();
       const metadata = JSON.stringify({ name, contentType: file.contentType,
         cacheControl: immutable ? IMMUTABLE_CACHE : ALIAS_CACHE });
@@ -82,6 +100,7 @@ export function createStorage(token, fetchObject = request) {
       ]);
       const params = new URLSearchParams({ uploadType: 'multipart', name });
       if (immutable) params.set('ifGenerationMatch', '0');
+      else if (generation !== undefined) params.set('ifGenerationMatch', generation);
       const result = await fetchObject(`https://storage.googleapis.com/upload/storage/v1/b/${BUCKET}/o?${params}`, {
         method: 'POST', headers: { ...headers, 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
       });
@@ -124,7 +143,23 @@ export async function publish(version, files, storage, getVersions, verify = asy
     console.log(`Published ${version}; v${major} stays unchanged because npm has ${latest}.`);
     return;
   }
-  for (const file of files) await storage.upload(`stash-pay/v${major}/${file.name}`, file, false);
+  const script = files.find((file) => file.name === 'stash-pay.umd.global.js');
+  const aliasName = `stash-pay/v${major}/${script.name}`;
+  const alias = await storage.read(aliasName);
+  if (alias) {
+    const currentVersion = bundleVersion(alias.bytes);
+    if (currentVersion.split('.')[0] !== major) throw new Error(`Unexpected version ${currentVersion} at v${major}.`);
+    if (latestStable([version, currentVersion], major) !== version) {
+      console.log(`Published ${version}; v${major} stays at newer stored release ${currentVersion}.`);
+      return;
+    }
+  }
+  // Publish the checked script first. A concurrent replacement must fail rather
+  // than let this run overwrite a version it never inspected.
+  await storage.upload(aliasName, script, false, alias?.generation ?? '0');
+  for (const file of files.filter((file) => file !== script)) {
+    await storage.upload(`stash-pay/v${major}/${file.name}`, file, false);
+  }
   console.log(`Published ${BASE_URL}/${version}/stash-pay.umd.global.js and updated v${major}.`);
 }
 
