@@ -97,13 +97,24 @@ export function createStorage(token, fetchObject = request) {
   };
 }
 
-export async function publish(version, files, storage, getVersions, verify = async () => {}) {
+// npm serves the version list with a five-minute cache, so right after
+// `npm publish` it usually lacks the new release. Wait for it rather than fail.
+export async function waitForVersion(getVersions, version, { attempts = 20, delayMs = 20_000 } = {}) {
+  for (let i = 1; ; i++) {
+    const versions = await getVersions();
+    if (versions.includes(version) || i >= attempts) return versions;
+    console.log(`npm does not list ${version} yet; checking again in ${delayMs / 1000}s (${i}/${attempts}).`);
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+}
+
+export async function publish(version, files, storage, getVersions, verify = async () => {}, wait = undefined) {
   for (const file of files) await storage.upload(`stash-pay/${version}/${file.name}`, file, true);
   await verify(files);
   // A manual backfill of an old release must never downgrade the major alias.
   // Re-read npm after the immutable files are uploaded, just before promotion.
   const major = version.split('.')[0];
-  const versions = await getVersions();
+  const versions = await waitForVersion(getVersions, version, wait);
   if (!versions.includes(version)) {
     throw new Error(`npm version list does not include ${version}; retry after the registry cache refreshes.`);
   }

@@ -1,18 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createStorage, latestStable, loadPackage, publish } from './publish-cdn.mjs';
+import { createStorage, latestStable, loadPackage, publish, waitForVersion } from './publish-cdn.mjs';
 
 const file = { name: 'stash-pay.umd.global.js', contentType: 'text/javascript', bytes: Buffer.from('sdk') };
 
 test('a stale npm version list fails publication instead of silently leaving the alias behind', async () => {
   const uploads = [];
   await assert.rejects(
-    publish('2.2.5', [file], { upload: async (...args) => uploads.push(args) }, async () => ['2.2.4']),
+    publish('2.2.5', [file], { upload: async (...args) => uploads.push(args) }, async () => ['2.2.4'], undefined, { attempts: 2, delayMs: 1 }),
     /npm version list does not include 2\.2\.5/,
   );
   assert.deepEqual(uploads.map(([name, , immutable]) => [name, immutable]), [
     ['stash-pay/2.2.5/stash-pay.umd.global.js', true],
   ]);
+});
+
+test('a release waits for the npm version list to catch up, then promotes the alias', async () => {
+  const uploads = [];
+  const lists = [['2.2.4'], ['2.2.4'], ['2.2.4', '2.2.5']];
+  let reads = 0;
+  await publish('2.2.5', [file], { upload: async (...args) => uploads.push(args) }, async () => lists[reads++],
+    undefined, { attempts: 5, delayMs: 1 });
+  assert.equal(reads, 3);
+  assert.deepEqual(uploads.map(([name]) => name), ['stash-pay/2.2.5/stash-pay.umd.global.js', 'stash-pay/v2/stash-pay.umd.global.js']);
+  assert.deepEqual(await waitForVersion(async () => ['2.2.4'], '2.2.5', { attempts: 3, delayMs: 1 }), ['2.2.4']);
 });
 
 test('backfilling an older release cannot downgrade the major alias', async () => {
