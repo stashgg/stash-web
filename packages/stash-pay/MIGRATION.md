@@ -47,7 +47,7 @@ Still supported, still accepts `string | number`. Now complemented by `height`, 
 If you ever wanted to embed checkout from a Unity WebGL build or a plain HTML page, v2 ships a UMD bundle:
 
 ```html
-<script src="https://unpkg.com/@stashgg/stash-pay@2/dist/umd/stash-pay.umd.global.js"></script>
+<script src="https://static.stash.gg/stash-pay/v2/stash-pay.umd.global.js"></script>
 <script>
   StashPay.open({ checkoutUrl: '…', onSuccess: (e) => {} });
 </script>

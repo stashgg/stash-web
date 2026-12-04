@@ -19,7 +19,7 @@ npm install @stashgg/stash-pay
 Or load directly via CDN:
 
 ```html
-<script src="https://unpkg.com/@stashgg/stash-pay@2/dist/umd/stash-pay.umd.global.js"></script>
+<script src="https://static.stash.gg/stash-pay/v2/stash-pay.umd.global.js"></script>
 ```
 
 ## Quick start — React
@@ -54,7 +54,7 @@ export function PayButton({ checkoutUrl }: { checkoutUrl: string | null }) {
 ## Quick start — script tag (Unity WebGL, vanilla HTML, etc.)
 
 ```html
-<script src="https://unpkg.com/@stashgg/stash-pay@2/dist/umd/stash-pay.umd.global.js"></script>
+<script src="https://static.stash.gg/stash-pay/v2/stash-pay.umd.global.js"></script>
 <script>
   let handle;
   try {

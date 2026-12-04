@@ -1,0 +1,61 @@
+name: Publish SDK to Cloud CDN
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/publish*.yml
+      - scripts/publish-cdn*.mjs
+  workflow_call:
+    inputs:
+      version:
+        description: Exact stable version already published to npm
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact stable version already published to npm (for example, 2.2.4)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check publisher
+        run: node --test scripts/publish-cdn.test.mjs
+
+  publish:
+    needs: check
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    # PR checks do not share the deployment queue. Serialize only publication.
+    concurrency:
+      group: stash-pay-cdn
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Authenticate to the existing static assets bucket
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/285439607457/locations/global/workloadIdentityPools/github-pool/providers/github-oidc
+          service_account: gha-deployer@stash-prod-474217.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@v3
+      - name: Mirror the published npm package
+        env:
+          SDK_VERSION: ${{ inputs.version }}
+        run: node scripts/publish-cdn.mjs --version "$SDK_VERSION"

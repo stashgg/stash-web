@@ -105,7 +105,7 @@ function buildVanillaSnippet(config: PlaygroundConfig, url: string): string {
     if (v !== undefined) options[key] = v;
   }
   const lines: string[] = [
-    `<script src="https://unpkg.com/@stashgg/stash-pay@2/dist/umd/stash-pay.umd.global.js"></script>`,
+    `<script src="https://static.stash.gg/stash-pay/v2/stash-pay.umd.global.js"></script>`,
     `<script>`,
     `  const handle = StashPay.open(${js(options, 0)
       .split('\n')
