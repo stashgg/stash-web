@@ -19,8 +19,8 @@ version to npm. Prereleases remain npm-only. GitHub OIDC uses the `github-pool` 
 GitHub release creation is a separate job, so a failure announcing a release does
 not prevent the successful npm publication from being mirrored to the CDN.
 npm publication requires `main` or a `v*` tag, while Cloud CDN publication runs
-from `main` only (via manual `workflow_dispatch` on `Build and Publish` or
-`Publish SDK to Cloud CDN`). Manual release runs from other branches are
+from `main` only (called directly on `main` runs, and automatically dispatched
+on `main` after a stable `v*` tag release publishes to npm). Manual release runs from other branches are
 skipped before publishing to npm. CDN publications share
 one queue with `queue: max`, retaining up to 100 pending publications rather than
 replacing the previous pending release with a backfill.
