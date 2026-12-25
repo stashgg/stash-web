@@ -34,7 +34,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -53,7 +53,7 @@ jobs:
         uses: google-github-actions/auth@v3
         with:
           workload_identity_provider: projects/285439607457/locations/global/workloadIdentityPools/github-pool/providers/github-oidc
-          service_account: gha-deployer@stash-prod-474217.iam.gserviceaccount.com
+          service_account: gha-stash-web-cdn@stash-prod-474217.iam.gserviceaccount.com
       - uses: google-github-actions/setup-gcloud@v3
       - name: Mirror the published npm package
         env:

@@ -13,13 +13,15 @@ separate stylesheet or React installation.
 ## Release workflow
 
 `Build and Publish` calls `Publish SDK to Cloud CDN` after publishing a stable
-version to npm. Prereleases remain npm-only. GitHub OIDC uses the existing
-`github-pool` provider and `gha-deployer@stash-prod-474217.iam.gserviceaccount.com`
-identity already used by pie-mono. No new credentials or IAM grants are needed.
+version to npm. Prereleases remain npm-only. GitHub OIDC uses the `github-pool` provider and the dedicated
+`gha-stash-web-cdn@stash-prod-474217.iam.gserviceaccount.com` identity scoped to
+`stash-pay/` objects in the assets bucket.
 GitHub release creation is a separate job, so a failure announcing a release does
 not prevent the successful npm publication from being mirrored to the CDN.
-Both npm and CDN publication require `main` or a `v*` tag. Manual release runs
-from other branches are skipped before publishing to npm. CDN publications share
+npm publication requires `main` or a `v*` tag, while Cloud CDN publication runs
+from `main` only (via manual `workflow_dispatch` on `Build and Publish` or
+`Publish SDK to Cloud CDN`). Manual release runs from other branches are
+skipped before publishing to npm. CDN publications share
 one queue with `queue: max`, retaining up to 100 pending publications rather than
 replacing the previous pending release with a backfill.
 

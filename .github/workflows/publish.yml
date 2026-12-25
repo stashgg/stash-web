@@ -72,7 +72,7 @@ jobs:
 
   publish-cdn:
     needs: build-and-publish
-    if: ${{ !contains(needs.build-and-publish.outputs.version, '-') }}
+    if: ${{ github.ref == 'refs/heads/main' && !contains(needs.build-and-publish.outputs.version, '-') }}
     permissions:
       contents: read
       id-token: write
