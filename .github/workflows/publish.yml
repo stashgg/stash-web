@@ -72,10 +72,40 @@ jobs:
 
   publish-cdn:
     needs: build-and-publish
-    if: ${{ !contains(needs.build-and-publish.outputs.version, '-') }}
+    if: ${{ github.ref == 'refs/heads/main' && !contains(needs.build-and-publish.outputs.version, '-') }}
     permissions:
       contents: read
       id-token: write
     uses: ./.github/workflows/publish-cdn.yml
     with:
       version: ${{ needs.build-and-publish.outputs.version }}
+
+  dispatch-cdn:
+    needs: build-and-publish
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && !contains(needs.build-and-publish.outputs.version, '-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+    steps:
+      - name: Dispatch and wait for Cloud CDN publish on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SDK_VERSION: ${{ needs.build-and-publish.outputs.version }}
+        run: |
+          set -euo pipefail
+          run_id=$(gh api \
+            -X POST \
+            -H "Accept: application/vnd.github+json" \
+            "repos/$REPO/actions/workflows/publish-cdn.yml/dispatches" \
+            -f ref=main \
+            -F return_run_details=true \
+            -f "inputs[version]=$SDK_VERSION" \
+            --jq '.workflow_run_id // empty')
+          if [ -z "$run_id" ]; then
+            echo "::error::GitHub workflow dispatch did not return workflow_run_id for publish-cdn.yml."
+            exit 1
+          fi
+          echo "Watching publish-cdn.yml run $run_id on main for $SDK_VERSION..."
+          gh run watch "$run_id" --repo "$REPO" --exit-status
